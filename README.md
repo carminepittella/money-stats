@@ -1,79 +1,92 @@
-# money-stats
+# MoneyStats – Backend
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+API REST per la gestione e l'analisi dei movimenti economici personali.
+Il frontend Angular è nel repository `money-stats-fe`; le modifiche alle API sono descritte in [docs/API_CHANGES.md](docs/API_CHANGES.md).
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+## Stack
 
-## Running the application in dev mode
+| Ambito | Tecnologia |
+|---|---|
+| Runtime | Java 21+, Quarkus 4.0 |
+| API | Quarkus REST + Jackson 3, Hibernate Validator |
+| Persistenza | Hibernate ORM 8 con Panache, PostgreSQL, migrazioni Flyway |
+| Sicurezza | JWT (SmallRye JWT), password con BCrypt; ogni utente vede solo i propri dati |
+| Import | Apache POI (file `.xlsx`) |
+| Utility | MapStruct, Lombok |
+| Deploy | Docker su Render, PostgreSQL su Neon |
 
-You can run your application in dev mode that enables live coding using:
+## Struttura
 
-```shell script
-./mvnw quarkus:dev
+```
+src/main/java/carmine/pittella/home
+├── controller   endpoint REST
+├── service      interfacce dei servizi
+├── bean         implementazioni dei servizi
+├── repository   accesso ai dati (Panache)
+├── mapper       conversione Entity -> DTO (MapStruct)
+├── model        entity, DTO, enum, righe Excel
+├── security     utente corrente letto dal token
+└── exception    eccezioni applicative e formato unico degli errori
+src/main/resources/db/migration   migrazioni Flyway (schema del database)
+docs/                             report API e guide di deploy
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+## Requisiti
 
-## Packaging and running the application
+- JDK 21 o superiore
+- **Docker** per il PostgreSQL locale (`docker-compose.yml`)
 
-The application can be packaged using:
+## Comandi
 
-```shell script
-./mvnw package
+```shell
+docker compose up -d          # avvia PostgreSQL su localhost:5432 (db/utente/password: moneystats)
+./mvnw quarkus:dev            # sviluppo con live reload (Dev UI: http://localhost:8080/q/dev/)
+./mvnw clean package
+java -jar target/quarkus-app/quarkus-run.jar   # avvio del pacchetto (profilo prod)
 ```
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
+In sviluppo le chiavi JWT vengono generate automaticamente e lo schema viene applicato da Flyway all'avvio.
 
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
+Per lavorare in locale sul database online, metti le variabili in un file `.env` nella root (ignorato da git)
+e avvia con `./mvnw quarkus:dev -Dquarkus.profile=cloud`.
 
-If you want to build an _über-jar_, execute the following command:
+## Configurazione (profili `prod` e `cloud`)
 
-```shell script
-./mvnw package -Dquarkus.package.jar.type=uber-jar
+| Variabile | Descrizione |
+|---|---|
+| `DB_URL` | URL JDBC, es. `jdbc:postgresql://<host>.neon.tech/neondb?sslmode=require` |
+| `DB_USER` / `DB_PASSWORD` | credenziali del database |
+| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | chiavi RSA (PEM) per firmare e verificare i token |
+| `CORS_ORIGINS` | origini ammesse, separate da virgola (default `http://localhost:4200`) |
+| `REGISTRAZIONE_ABILITATA` | `false` per impedire nuove registrazioni (default `true`) |
+| `PORT` | porta HTTP (default `8080`; Render la imposta da sé) |
+
+Generare una coppia di chiavi JWT:
+```shell
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out privateKey.pem
+openssl pkey -in privateKey.pem -pubout -out publicKey.pem
 ```
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
-
-## Creating a native executable
-
-You can create a native executable using:
-
-```shell script
-./mvnw package -Dnative
+Per rendere amministratore un utente (accesso a `GET /utenti`):
+```sql
+UPDATE utente SET ruolo = 'ADMIN' WHERE username = '<username>';
 ```
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+## API
 
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
-```
+| Metodo e percorso | Accesso | Descrizione |
+|---|---|---|
+| `POST /auth/register`, `POST /auth/login` | pubblico | registrazione e login, restituiscono il token |
+| `GET /utenti/me` | autenticato | utente loggato |
+| `GET /utenti` | ADMIN | tutti gli utenti |
+| `GET /conti`, `/categorie`, `/hashtag` | autenticato | anagrafiche dell'utente |
+| `GET /movimenti` | autenticato | movimenti con filtri `dataInizio`, `dataFine`, `idConto`, `idCategoria`, `idHashtag` |
+| `POST /movimenti/import` | autenticato | import da Excel (multipart, campo `file`) |
+| `GET /statistiche/riepilogo` | autenticato | entrate, uscite, saldo (stessi filtri) |
+| `GET /statistiche/andamento` | autenticato | somme per giorno/settimana/mese/anno (stessi filtri) |
+| `GET /q/health` | pubblico | health check (`/live`, `/ready`) |
 
-You can then execute your native executable with: `./target/money-stats-1.0.0-runner`
+## Deploy
 
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
-
-## Related Guides
-
-- REST Jackson ([guide](https://quarkus.io/guides/rest#json-serialisation)): Jackson serialization support for Quarkus REST. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it
-- Mapstruct ([guide](https://docs.quarkiverse.io/mapstruct/dev/)): MapStruct: Code generator for Java bean mappings using convention over configuration.
-- Hibernate ORM with Panache ([guide](https://quarkus.io/guides/hibernate-orm-panache)): Simplify your persistence code for Hibernate ORM via the active record or the repository pattern
-- JDBC Driver - Oracle ([guide](https://quarkus.io/guides/datasource)): Connect to the Oracle database via JDBC
-
-## Provided Code
-
-### Hibernate ORM
-
-Create your first JPA entity
-
-[Related guide section...](https://quarkus.io/guides/hibernate-orm)
-
-
-[Related Hibernate with Panache section...](https://quarkus.io/guides/hibernate-orm-panache)
-
-
-### REST
-
-Easily start your REST Web Services
-
-[Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
+Il `Dockerfile` nella root compila e impacchetta l'applicazione (build multi-stage).
+Le guide in `docs/` descrivono ancora il deploy con Oracle e verranno aggiornate per Render + Neon.

@@ -6,6 +6,6 @@ import java.util.List;
 
 public interface CategoriaService {
 
-    List<CategoriaDto> findAll ();
-    CategoriaDto findOrCreate (String c);
+    /** Categoria dell'utente, in ordine alfabetico. */
+    List<CategoriaDto> findAll (Long idUtente);
 }

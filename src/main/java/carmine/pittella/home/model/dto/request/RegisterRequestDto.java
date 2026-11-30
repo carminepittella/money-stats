@@ -1,23 +1,35 @@
 package carmine.pittella.home.model.dto.request;
 
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class RegisterRequestDto {
 
-    @NotEmpty(message = "NOME obbligatorio")
+    @NotBlank(message = "NOME obbligatorio")
+    @Size(max = 50, message = "NOME: massimo 50 caratteri")
     private String nome;
 
-    @NotEmpty(message = "COGNOME obbligatorio")
+    @NotBlank(message = "COGNOME obbligatorio")
+    @Size(max = 50, message = "COGNOME: massimo 50 caratteri")
     private String cognome;
 
-    @NotEmpty(message = "USERNAME obbligatorio")
+    @NotBlank(message = "USERNAME obbligatorio")
+    @Size(max = 50, message = "USERNAME: massimo 50 caratteri")
     private String username;
 
-    @NotEmpty(message = "PASSWORD obbligatoria")
+    // BCrypt considera solo i primi 72 byte
+    @NotBlank(message = "PASSWORD obbligatoria")
+    @Size(min = 8, max = 72, message = "PASSWORD: da 8 a 72 caratteri")
     private String password;
 
-    @NotEmpty(message = "CONFERMA PASSWORD obbligatoria")
+    @NotBlank(message = "CONFERMA PASSWORD obbligatoria")
     private String confermaPassword;
 }

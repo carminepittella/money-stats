@@ -1,3 +1,6 @@
+> [!WARNING]
+> Documento superato: descrive il deploy con Oracle Database. Il backend ora usa PostgreSQL (vedi README); la guida verrà aggiornata per Render + Neon.
+
 # Archetipo di Deployment Render: BE Quarkus + Oracle Autonomous DB (OCI)
 
 Guida di riferimento e standard operativo completo per la configurazione, containerizzazione e pubblicazione a costo zero di un backend REST basato su **Quarkus (Java 21)** su piattaforma **Render**, integrato con **Oracle Cloud Infrastructure (OCI) Autonomous Database** tramite connessione TLS senza Wallet.
