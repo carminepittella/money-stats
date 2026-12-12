@@ -21,7 +21,9 @@ public class CategoriaController {
     private final CategoriaService categoriaService;
     private final UtenteCorrente utenteCorrente;
 
-    /** Categorie dell'utente loggato, in ordine alfabetico. */
+    /**
+     * Categorie dell'utente loggato, in ordine alfabetico.
+     */
     @GET
     public List<CategoriaDto> findAll () {
         return categoriaService.findAll(utenteCorrente.id());

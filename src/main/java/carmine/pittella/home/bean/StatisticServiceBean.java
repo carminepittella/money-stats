@@ -27,8 +27,10 @@ public class StatisticServiceBean implements StatisticService {
 
     @Override
     public DashboardStatsResponseDto riepilogo (Long idUtente, MovimentiFilterRequestDto filtro) {
+        // entrate e uscite rispettano i filtri, il saldo è sempre quello attuale (tutti i movimenti)
         Totali totali = movimentoRepository.totali(idUtente, filtro);
-        return new DashboardStatsResponseDto(totali.entrate(), totali.uscite(), totali.saldo());
+        BigDecimal saldo = movimentoRepository.saldoTotale(idUtente);
+        return new DashboardStatsResponseDto(totali.entrate(), totali.uscite(), saldo);
     }
 
     @Override

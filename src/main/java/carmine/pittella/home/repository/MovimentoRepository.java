@@ -18,8 +18,8 @@ import java.util.Objects;
 @ApplicationScoped
 public class MovimentoRepository implements PanacheRepository<MovimentoEntity> {
 
-    /** Totali di un insieme di movimenti: le uscite sono negative, il saldo è entrate + uscite. */
-    public record Totali(BigDecimal entrate, BigDecimal uscite, BigDecimal saldo) {
+    /** Entrate e uscite dei movimenti filtrati (le uscite sono negative). */
+    public record Totali(BigDecimal entrate, BigDecimal uscite) {
     }
 
     /** Data e importo di un movimento, quanto serve per le statistiche. */
@@ -51,13 +51,21 @@ public class MovimentoRepository implements PanacheRepository<MovimentoEntity> {
         Where where = where(idUtente, filtro);
         String jpql = """
                 select coalesce(sum(case when m.importo > 0 then m.importo else 0 end), 0),
-                       coalesce(sum(case when m.importo < 0 then m.importo else 0 end), 0),
-                       coalesce(sum(m.importo), 0)
+                       coalesce(sum(case when m.importo < 0 then m.importo else 0 end), 0)
                 from MovimentoEntity m
                 where %s
                 """.formatted(where.jpql());
         Object[] riga = where.applica(getEntityManager().createQuery(jpql, Object[].class)).getSingleResult();
-        return new Totali(decimale(riga[0]), decimale(riga[1]), decimale(riga[2]));
+        return new Totali(decimale(riga[0]), decimale(riga[1]));
+    }
+
+    /** Saldo attuale: somma di tutti i movimenti dell'utente, senza filtri. */
+    public BigDecimal saldoTotale (Long idUtente) {
+        BigDecimal saldo = getEntityManager()
+                .createQuery("select sum(m.importo) from MovimentoEntity m where m.utente.id = :idUtente", BigDecimal.class)
+                .setParameter("idUtente", idUtente)
+                .getSingleResult();
+        return decimale(saldo); // null se l'utente non ha movimenti: diventa 0.00
     }
 
     public List<DataImporto> dateEImporti (Long idUtente, MovimentiFilterRequestDto filtro) {

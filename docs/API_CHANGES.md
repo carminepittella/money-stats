@@ -90,9 +90,9 @@ Da fare nel FE:
 - verificare formattazione e ordinamento della colonna data. Una stringa `yyyy-MM-dd` si ordina correttamente come testo e funziona con il pipe `date`.
 
 ### 3.2 `model/response/dashboardStats-response.model.ts`
-Struttura invariata (`entrate`, `uscite`, `saldo`), con due differenze:
-- `uscite` è **negativo** (somma degli importi negativi), come prima;
-- **`saldo` ora rispetta i filtri.** Prima era sempre il saldo di tutti i movimenti, ignorando periodo, conto, categoria e hashtag. Ora è entrate + uscite dei movimenti filtrati.
+Struttura e significato invariati (`entrate`, `uscite`, `saldo`):
+- `entrate` e `uscite` rispettano i filtri; `uscite` è **negativo** (somma degli importi negativi), come prima;
+- `saldo` è sempre il saldo attuale: somma di tutti i movimenti dell'utente, ignorando i filtri, come prima.
 
 ### 3.3 `model/error-body.model.ts`
 ```ts
@@ -196,7 +196,7 @@ Era `GET /movimenti/dashboard-stats`. Accetta gli stessi query param di `GET /mo
 ```json
 { "entrate": 1500.00, "uscite": -55.90, "saldo": 1444.10 }
 ```
-Vedi §3.2: `saldo` ora rispetta i filtri.
+Vedi §3.2: i filtri si applicano a `entrate` e `uscite`, non a `saldo` (saldo attuale).
 
 ### 4.6 `GET /statistiche/andamento` – autenticato
 Era `GET /statistics` (oggi non usato dal FE). Accetta gli stessi query param di `GET /movimenti`.

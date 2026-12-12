@@ -56,7 +56,7 @@ e avvia con `./mvnw quarkus:dev -Dquarkus.profile=cloud`.
 |---|---|
 | `DB_URL` | URL JDBC, es. `jdbc:postgresql://<host>.neon.tech/neondb?sslmode=require` |
 | `DB_USER` / `DB_PASSWORD` | credenziali del database |
-| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | chiavi RSA (PEM) per firmare e verificare i token |
+| `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY` | chiavi RSA (PEM) per firmare e verificare i token (solo `prod`; con `cloud` in dev le genera Quarkus) |
 | `CORS_ORIGINS` | origini ammesse, separate da virgola (default `http://localhost:4200`) |
 | `REGISTRAZIONE_ABILITATA` | `false` per impedire nuove registrazioni (default `true`) |
 | `PORT` | porta HTTP (default `8080`; Render la imposta da sé) |
