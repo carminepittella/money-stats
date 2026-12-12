@@ -3,11 +3,16 @@ package carmine.pittella.home.service;
 import carmine.pittella.home.model.dto.UtenteDto;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface UtenteService {
 
-    void createUtente (UtenteDto newUtente);
+    /** Crea l'utente; la password deve essere già cifrata. */
+    UtenteDto createUtente (UtenteDto newUtente);
 
-    UtenteDto findByUsername (String username);
+    Optional<UtenteDto> findByUsername (String username);
+
+    UtenteDto findById (Long id);
+
     List<UtenteDto> findAll ();
 }

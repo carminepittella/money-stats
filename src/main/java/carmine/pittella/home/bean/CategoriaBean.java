@@ -5,7 +5,6 @@ import carmine.pittella.home.model.dto.CategoriaDto;
 import carmine.pittella.home.repository.CategoriaRepository;
 import carmine.pittella.home.service.CategoriaService;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -18,15 +17,7 @@ public class CategoriaBean implements CategoriaService {
     private final CategoriaRepository categoriaRepository;
 
     @Override
-    public List<CategoriaDto> findAll () {
-        return categoriaMapper.toDtoList(categoriaRepository.findAllSorted());
+    public List<CategoriaDto> findAll (Long idUtente) {
+        return categoriaMapper.toDtoList(categoriaRepository.findByUtente(idUtente));
     }
-
-    @Override
-    @Transactional
-    public CategoriaDto findOrCreate (String categoria) {
-        return categoriaMapper.toDto(categoriaRepository.findOrCreate(categoria));
-    }
-
-
 }

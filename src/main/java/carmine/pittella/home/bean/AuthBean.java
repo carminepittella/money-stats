@@ -1,7 +1,7 @@
 package carmine.pittella.home.bean;
 
 import carmine.pittella.home.exception.BadRequestException;
-import carmine.pittella.home.exception.InternalServerErrorException;
+import carmine.pittella.home.exception.ForbiddenException;
 import carmine.pittella.home.exception.UnauthorizedException;
 import carmine.pittella.home.model.dto.UtenteDto;
 import carmine.pittella.home.model.dto.request.LoginRequestDto;
@@ -15,63 +15,54 @@ import io.smallrye.jwt.build.Jwt;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import java.time.Duration;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @Slf4j
 @ApplicationScoped
 @RequiredArgsConstructor
 public class AuthBean implements AuthService {
 
+    private static final String CREDENZIALI_ERRATE = "Username e/o password errati";
+
     private final UtenteService utenteService;
     private final PasswordService passwordService;
 
+    @ConfigProperty(name = "moneystats.registrazione.abilitata")
+    boolean registrazioneAbilitata;
+
     @Override
     public LoginResponseDto login (LoginRequestDto request) {
-        // cerco l'utente per username
-        UtenteDto utenteDto = utenteService.findByUsername(request.getUsername());
-        if (utenteDto == null) {
-            throw new UnauthorizedException("LOGIN_ERROR", "Username e/o password errati");
-        }
+        UtenteDto utente = utenteService.findByUsername(request.getUsername().trim())
+                .filter(u -> passwordService.verifyPassword(request.getPassword(), u.getPassword()))
+                .orElseThrow(() -> new UnauthorizedException("LOGIN_ERROR", CREDENZIALI_ERRATE));
 
-        // verifico la password
-        boolean passwordCorretta = passwordService.verifyPassword(request.getPassword(), utenteDto.getPassword());
-        if (!passwordCorretta) {
-            throw new UnauthorizedException("LOGIN_ERROR", "Username e/o password errati");
-        }
+        // sub = id utente (usato da UtenteCorrente), upn = username; issuer e durata da application.properties
+        String token = Jwt.upn(utente.getUsername())
+                .subject(String.valueOf(utente.getId()))
+                .groups(utente.getRuolo().name())
+                .sign();
 
-        // genero il Token JWT
-        String token;
-        try {
-            token = Jwt.issuer("carmine-home-app")
-                    .upn(utenteDto.getUsername())
-                    .groups(utenteDto.getRuolo().name())
-//                    .claim("custom-info", "quello-che-vuoi")
-                    .expiresIn(Duration.ofHours(6))
-                    .sign();
-        } catch (Exception e) {
-            throw new InternalServerErrorException("TOKEN_GENERATION", "si è verificato un errore durante la generazione del Token", e.getMessage());
-        }
-
-        log.info("Login effettuato con successo per l'utente: {}", request.getUsername());
-        return new LoginResponseDto(utenteDto.getNome(), utenteDto.getCognome(), utenteDto.getUsername(), utenteDto.getRuolo().name(), token);
+        log.info("Login effettuato: {}", utente.getUsername());
+        return new LoginResponseDto(utente.getNome(), utente.getCognome(), utente.getUsername(), utente.getRuolo().name(), token);
     }
 
     @Override
     public LoginResponseDto register (RegisterRequestDto request) {
-        // creo un nuovo utente
+        if (!registrazioneAbilitata) {
+            throw new ForbiddenException("REGISTRAZIONE_DISABILITATA", "La registrazione di nuovi utenti non è attiva");
+        }
+        if (!request.getPassword().equals(request.getConfermaPassword())) {
+            throw new BadRequestException("REGISTRAZIONE", "PASSWORD e CONFERMA PASSWORD non coincidono");
+        }
+
         utenteService.createUtente(UtenteDto.builder()
-                .nome(request.getNome())
-                .cognome(request.getCognome())
-                .username(request.getUsername())
+                .nome(request.getNome().trim())
+                .cognome(request.getCognome().trim())
+                .username(request.getUsername().trim())
                 .ruolo(RuoloUtenteEnum.GENERIC)
                 .password(passwordService.cryptPassword(request.getPassword()))
                 .build());
 
-        // faccio la login direttamente
-        return this.login(LoginRequestDto.builder()
-                .username(request.getUsername())
-                .password(request.getPassword())
-                .build());
+        return login(new LoginRequestDto(request.getUsername(), request.getPassword()));
     }
 }

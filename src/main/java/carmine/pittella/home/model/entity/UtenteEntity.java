@@ -1,22 +1,22 @@
 package carmine.pittella.home.model.entity;
 
 import carmine.pittella.home.model.enums.RuoloUtenteEnum;
-import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data
-@Entity
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@EqualsAndHashCode(callSuper = true)
-@Table(name = "UTENTE", uniqueConstraints = @UniqueConstraint(columnNames = {"username"}))
-public class UtenteEntity extends PanacheEntityBase {
+@Entity
+@Table(name = "utente")
+public class UtenteEntity {
 
     @Id
     @Column(name = "id_utente")
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "utente_seq")
-    @SequenceGenerator(name = "utente_seq", sequenceName = "SEQ_UTENTE", allocationSize = 1)
+    @SequenceGenerator(name = "utente_seq", sequenceName = "seq_utente", allocationSize = 50)
     private Long id;
 
     @Column(name = "nome", nullable = false, length = 50)
@@ -32,6 +32,6 @@ public class UtenteEntity extends PanacheEntityBase {
     private String password;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "ruolo", nullable = false, length = 50)
+    @Column(name = "ruolo", nullable = false, length = 20)
     private RuoloUtenteEnum ruolo;
 }

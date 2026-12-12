@@ -1,134 +1,146 @@
 package carmine.pittella.home.repository;
 
+import carmine.pittella.home.exception.BadRequestException;
 import carmine.pittella.home.model.dto.request.MovimentiFilterRequestDto;
-import carmine.pittella.home.model.dto.response.DashboardStatsResponseDto;
-import carmine.pittella.home.model.entity.CategoriaEntity;
-import carmine.pittella.home.model.entity.ContoEntity;
-import carmine.pittella.home.model.entity.HashtagEntity;
 import carmine.pittella.home.model.entity.MovimentoEntity;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.persistence.criteria.Order;
-import jakarta.persistence.criteria.Predicate;
-import lombok.extern.slf4j.Slf4j;
+import jakarta.persistence.TypedQuery;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
-@Slf4j
 @ApplicationScoped
 public class MovimentoRepository implements PanacheRepository<MovimentoEntity> {
 
-    public void save (MovimentoEntity m) {
-        MovimentoEntity exists = find("conto=?1 AND data=?2 AND importo=?3 AND titolo=?4 AND categoria=?5",
-                m.getConto(), m.getData(), m.getImporto(), m.getTitolo(), m.getCategoria()).firstResult();
-
-        if (exists == null) persist(m);
-        else log.error("Movimento già presente rilevato: {}", m);
+    /** Entrate e uscite dei movimenti filtrati (le uscite sono negative). */
+    public record Totali(BigDecimal entrate, BigDecimal uscite) {
     }
 
-    public void saveAll (List<MovimentoEntity> entityList) {
-        entityList.forEach(this::save);
+    /** Data e importo di un movimento, quanto serve per le statistiche. */
+    public record DataImporto(LocalDate data, BigDecimal importo) {
     }
 
-    public DashboardStatsResponseDto getDashboardStats (MovimentiFilterRequestDto filter) {
-        LocalDate dataInizio = filter.getDataInizio() != null ? filter.getDataInizio() : LocalDate.of(1900, 1, 1);
-        LocalDate dataFine = filter.getDataFine() != null ? filter.getDataFine() : LocalDate.of(2100, 1, 1);
+    /** Campi che identificano un movimento: due movimenti con la stessa chiave sono duplicati. */
+    public record ChiaveMovimento(Long idConto, LocalDate data, BigDecimal importo, String titolo, Long idCategoria) {
+        public ChiaveMovimento {
+            importo = importo.setScale(2, RoundingMode.HALF_UP);
+        }
+    }
 
-        String query = """
-                SELECT
-                    COALESCE(SUM(CASE WHEN m.importo > 0
-                                      AND m.data BETWEEN :dataInizio AND :dataFine
-                                      AND (:idCategoria IS NULL OR m.categoria.id = :idCategoria)
-                                      AND (:idHashtag   IS NULL OR m.hashtag.id   = :idHashtag)
-                                      AND (:idConto     IS NULL OR m.conto.id     = :idConto)
-                                 THEN m.importo ELSE 0 END), 0) AS entrate,
-                    COALESCE(SUM(CASE WHEN m.importo < 0
-                                      AND m.data BETWEEN :dataInizio AND :dataFine
-                                      AND (:idCategoria IS NULL OR m.categoria.id = :idCategoria)
-                                      AND (:idHashtag   IS NULL OR m.hashtag.id   = :idHashtag)
-                                      AND (:idConto     IS NULL OR m.conto.id     = :idConto)
-                                 THEN m.importo ELSE 0 END), 0) AS uscite,
-                    COALESCE(SUM(m.importo), 0)               AS saldo
-                FROM MovimentoEntity m
-                """;
+    /** Movimenti dell'utente che rispettano i filtri, dal più recente. */
+    public List<MovimentoEntity> cerca (Long idUtente, MovimentiFilterRequestDto filtro) {
+        Where where = where(idUtente, filtro);
+        String jpql = """
+                select m from MovimentoEntity m
+                join fetch m.conto
+                left join fetch m.categoria
+                left join fetch m.hashtag
+                where %s
+                order by m.data desc, m.titolo desc
+                """.formatted(where.jpql());
+        return where.applica(getEntityManager().createQuery(jpql, MovimentoEntity.class)).getResultList();
+    }
 
-        Object[] result = (Object[]) getEntityManager().createQuery(query)
-                .setParameter("dataInizio", dataInizio.atStartOfDay())
-                .setParameter("dataFine", dataFine.plusDays(1).atStartOfDay())
-                .setParameter("idCategoria", filter.getIdCategoria())
-                .setParameter("idHashtag", filter.getIdHashtag())
-                .setParameter("idConto", filter.getIdConto())
+    public Totali totali (Long idUtente, MovimentiFilterRequestDto filtro) {
+        Where where = where(idUtente, filtro);
+        String jpql = """
+                select coalesce(sum(case when m.importo > 0 then m.importo else 0 end), 0),
+                       coalesce(sum(case when m.importo < 0 then m.importo else 0 end), 0)
+                from MovimentoEntity m
+                where %s
+                """.formatted(where.jpql());
+        Object[] riga = where.applica(getEntityManager().createQuery(jpql, Object[].class)).getSingleResult();
+        return new Totali(decimale(riga[0]), decimale(riga[1]));
+    }
+
+    /** Saldo attuale: somma di tutti i movimenti dell'utente, senza filtri. */
+    public BigDecimal saldoTotale (Long idUtente) {
+        BigDecimal saldo = getEntityManager()
+                .createQuery("select sum(m.importo) from MovimentoEntity m where m.utente.id = :idUtente", BigDecimal.class)
+                .setParameter("idUtente", idUtente)
                 .getSingleResult();
-
-        return DashboardStatsResponseDto.builder()
-                .entrate(((Number) (result[0] != null ? result[0] : 0)).doubleValue())
-                .uscite(((Number) (result[1] != null ? result[1] : 0)).doubleValue())
-                .saldo(((Number) (result[2] != null ? result[2] : 0)).doubleValue())
-                .build();
+        return decimale(saldo); // null se l'utente non ha movimenti: diventa 0.00
     }
 
-    public List<MovimentoEntity> findAllFiltered (MovimentiFilterRequestDto filtri) {
-        var cb = getEntityManager().getCriteriaBuilder();
-        var cq = cb.createQuery(MovimentoEntity.class);
-        var root = cq.from(MovimentoEntity.class);
-        var predicates = new ArrayList<Predicate>();
+    public List<DataImporto> dateEImporti (Long idUtente, MovimentiFilterRequestDto filtro) {
+        Where where = where(idUtente, filtro);
+        String jpql = "select m.data, m.importo from MovimentoEntity m where %s".formatted(where.jpql());
+        return where.applica(getEntityManager().createQuery(jpql, Object[].class)).getResultList().stream()
+                .map(r -> new DataImporto((LocalDate) r[0], decimale(r[1])))
+                .toList();
+    }
 
-        // applica filtri
-        LocalDate dataInizio = filtri.getDataInizio();
-        LocalDate dataFine = filtri.getDataFine();
-        Long idCategoria = filtri.getIdCategoria();
-        Long idConto = filtri.getIdConto();
-        Long idHashtag = filtri.getIdHashtag();
+    /** Chiavi dei movimenti già salvati nel periodo, per riconoscere i duplicati in fase di import. */
+    public List<ChiaveMovimento> chiaviNelPeriodo (Long idUtente, LocalDate dal, LocalDate al) {
+        String jpql = """
+                select m.conto.id, m.data, m.importo, m.titolo, c.id
+                from MovimentoEntity m left join m.categoria c
+                where m.utente.id = :idUtente and m.data between :dal and :al
+                """;
+        return getEntityManager().createQuery(jpql, Object[].class)
+                .setParameter("idUtente", idUtente)
+                .setParameter("dal", dal)
+                .setParameter("al", al)
+                .getResultList().stream()
+                .map(r -> new ChiaveMovimento((Long) r[0], (LocalDate) r[1], decimale(r[2]), (String) r[3], (Long) r[4]))
+                .toList();
+    }
 
-        if (dataInizio != null) {
-            predicates.add(cb.greaterThanOrEqualTo(root.get(MovimentoEntity.DATA), dataInizio));
-        }
-        if (dataFine != null) {
-            predicates.add(cb.lessThanOrEqualTo(root.get(MovimentoEntity.DATA), dataFine));
-        }
-        if (idCategoria != null) {
-            predicates.add(cb.equal(root.get(MovimentoEntity.CATEGORIA).get(CategoriaEntity.ID), idCategoria));
-        }
-        if (idConto != null) {
-            predicates.add(cb.equal(root.get(MovimentoEntity.CONTO).get(ContoEntity.ID), idConto));
-        }
-        if (idHashtag != null) {
-            predicates.add(cb.equal(root.get(MovimentoEntity.HASHTAG).get(HashtagEntity.ID), idHashtag));
-        }
 
-        // ordinamento
-        List<Order> ordinamento = new ArrayList<>();
-        ordinamento.add(cb.desc(root.get(MovimentoEntity.DATA)));
-        ordinamento.add(cb.desc(root.get(MovimentoEntity.TITOLO)));
+    /*========================== PRIVATE ==========================*/
 
-        // eseguo query
-        cq.where(predicates.toArray(new Predicate[0]));
-        cq.orderBy(ordinamento);
-        return getEntityManager().createQuery(cq).getResultList();
+    private record Where(String jpql, Map<String, Object> parametri) {
+        <T> TypedQuery<T> applica (TypedQuery<T> query) {
+            parametri.forEach(query::setParameter);
+            return query;
+        }
+    }
+
+    /** Condizione comune a tutte le ricerche: sempre l'utente, più i filtri valorizzati. */
+    private Where where (Long idUtente, MovimentiFilterRequestDto filtro) {
+        Objects.requireNonNull(idUtente, "idUtente");
+        StringBuilder jpql = new StringBuilder("m.utente.id = :idUtente");
+        Map<String, Object> parametri = new HashMap<>();
+        parametri.put("idUtente", idUtente);
+
+        if (filtro != null) {
+            if (filtro.getDataInizio() != null && filtro.getDataFine() != null
+                && filtro.getDataInizio().isAfter(filtro.getDataFine())) {
+                throw new BadRequestException("FILTRO_PERIODO", "dataInizio non può essere successiva a dataFine");
+            }
+            if (filtro.getDataInizio() != null) {
+                jpql.append(" and m.data >= :dataInizio");
+                parametri.put("dataInizio", filtro.getDataInizio());
+            }
+            if (filtro.getDataFine() != null) {
+                jpql.append(" and m.data <= :dataFine");
+                parametri.put("dataFine", filtro.getDataFine());
+            }
+            if (filtro.getIdConto() != null) {
+                jpql.append(" and m.conto.id = :idConto");
+                parametri.put("idConto", filtro.getIdConto());
+            }
+            if (filtro.getIdCategoria() != null) {
+                jpql.append(" and m.categoria.id = :idCategoria");
+                parametri.put("idCategoria", filtro.getIdCategoria());
+            }
+            if (filtro.getIdHashtag() != null) {
+                jpql.append(" and m.hashtag.id = :idHashtag");
+                parametri.put("idHashtag", filtro.getIdHashtag());
+            }
+        }
+        return new Where(jpql.toString(), parametri);
+    }
+
+    private static BigDecimal decimale (Object valore) {
+        if (valore == null) return BigDecimal.ZERO.setScale(2);
+        BigDecimal bd = valore instanceof BigDecimal b ? b : new BigDecimal(valore.toString());
+        return bd.setScale(2, RoundingMode.HALF_UP);
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

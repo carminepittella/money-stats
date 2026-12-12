@@ -1,8 +1,10 @@
 package carmine.pittella.home.bean;
 
-import carmine.pittella.home.exception.InternalServerErrorException;
+import carmine.pittella.home.exception.ConflictDatabaseException;
+import carmine.pittella.home.exception.EntityNotFoundException;
 import carmine.pittella.home.mapper.UtenteMapper;
 import carmine.pittella.home.model.dto.UtenteDto;
+import carmine.pittella.home.model.entity.UtenteEntity;
 import carmine.pittella.home.repository.UtenteRepository;
 import carmine.pittella.home.service.UtenteService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -11,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @ApplicationScoped
@@ -22,21 +25,31 @@ public class UtenteBean implements UtenteService {
 
     @Override
     @Transactional
-    public void createUtente (UtenteDto newUtente) {
-        utenteRepository.save(utenteMapper.toEntity(newUtente));
-        log.info("Utente creato con successo --> USERNAME: {}, PASSWORD: {}", newUtente.getUsername(), newUtente.getPassword());
+    public UtenteDto createUtente (UtenteDto newUtente) {
+        if (utenteRepository.existsByUsername(newUtente.getUsername())) {
+            throw new ConflictDatabaseException("UTENTE_DUPLICATO",
+                    String.format("username: %s esiste già, scegli un altro username", newUtente.getUsername()));
+        }
+        UtenteEntity entity = utenteMapper.toEntity(newUtente);
+        utenteRepository.persist(entity);
+        log.info("Utente creato: {}", entity.getUsername());
+        return utenteMapper.toDto(entity);
     }
 
     @Override
-    public UtenteDto findByUsername (String username) {
-        if (username == null || username.isBlank()) {
-            throw new InternalServerErrorException("FIND_UTENTE", "username null");
-        }
-        return utenteMapper.toDto(utenteRepository.findByUsername(username));
+    public Optional<UtenteDto> findByUsername (String username) {
+        return utenteRepository.findByUsername(username).map(utenteMapper::toDto);
+    }
+
+    @Override
+    public UtenteDto findById (Long id) {
+        return utenteRepository.findByIdOptional(id)
+                .map(utenteMapper::toDto)
+                .orElseThrow(() -> new EntityNotFoundException("UTENTE", "Utente non trovato"));
     }
 
     @Override
     public List<UtenteDto> findAll () {
-        return utenteMapper.toDtoList(utenteRepository.findAll().stream().toList());
+        return utenteMapper.toDtoList(utenteRepository.findAllSorted());
     }
 }

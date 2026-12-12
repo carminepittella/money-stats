@@ -6,6 +6,6 @@ import java.util.List;
 
 public interface HashtagService {
 
-    List<HashtagDto> findAll ();
-    HashtagDto findOrCreate (String h);
+    /** Hashtag dell'utente, in ordine alfabetico. */
+    List<HashtagDto> findAll (Long idUtente);
 }
