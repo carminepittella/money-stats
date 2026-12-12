@@ -1,30 +1,27 @@
 package carmine.pittella.home.model.dto;
 
 import carmine.pittella.home.model.enums.TipologiaEnum;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
-import java.util.Comparator;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(of = "id")
 public class MovimentoDto {
 
-    public Long id;
-    public LocalDateTime data;
-    public TipologiaEnum tipologia;
-    public String titolo;
-    public Double importo;
-    public String commento;
-    public ContoDto conto;
-    public CategoriaDto categoria;
-    public HashtagDto hashtag;
-    public UtenteDto ricevente;
-
-    public static final Comparator<MovimentoDto> COMPARATOR_DATA_ASC =
-            Comparator.comparing(MovimentoDto::getData).reversed();
-
+    private Long id;
+    private LocalDate data;
+    private TipologiaEnum tipologia;
+    private String titolo;
+    private BigDecimal importo;
+    private String commento;
+    private ContoDto conto;
+    private CategoriaDto categoria;
+    private HashtagDto hashtag;
 }

@@ -2,57 +2,38 @@ package carmine.pittella.home.controller;
 
 import carmine.pittella.home.model.dto.MovimentoDto;
 import carmine.pittella.home.model.dto.request.MovimentiFilterRequestDto;
-import carmine.pittella.home.model.dto.response.DashboardStatsResponseDto;
-import carmine.pittella.home.model.dto.response.StatisticsResponseDto;
+import carmine.pittella.home.model.dto.response.ImportResultDto;
+import carmine.pittella.home.security.UtenteCorrente;
 import carmine.pittella.home.service.MovimentoService;
-import carmine.pittella.home.service.StatisticService;
 import io.quarkus.security.Authenticated;
-import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import java.util.List;
-import java.util.Map;
 
-@Slf4j
 @Path("/movimenti")
 @Authenticated
-@RequestScoped
 @RequiredArgsConstructor
-@Produces({MediaType.APPLICATION_JSON})
+@Produces(MediaType.APPLICATION_JSON)
 public class MovimentoController {
 
     private final MovimentoService movimentoService;
+    private final UtenteCorrente utenteCorrente;
 
+    /** Movimenti dell'utente loggato; i query param sono filtri opzionali. */
     @GET
-    @Path("/find-all")
-    public List<MovimentoDto> findAll () {
-        return movimentoService.findAll();
+    public List<MovimentoDto> cerca (@BeanParam MovimentiFilterRequestDto filtro) {
+        return movimentoService.cerca(utenteCorrente.id(), filtro);
     }
 
-    @GET
-    @Path("/filtered")
-    public List<MovimentoDto> findAllFiltered (@BeanParam MovimentiFilterRequestDto filter) {
-        return movimentoService.findAllFiltered(filter);
-    }
-
+    /** Import da file Excel (.xlsx), campo multipart "file". */
     @POST
-    @Path("/upload")
+    @Path("/import")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
-    public Response uploadMovimenti (@RestForm("file") FileUpload fileUpload) {
-        movimentoService.importExcelMovimenti(fileUpload);
-        return Response.ok(Map.of("message", String.format("Dati del file: %s importati correttamente", fileUpload.fileName()))).build();
+    public ImportResultDto importa (@RestForm("file") FileUpload file) {
+        return movimentoService.importaExcel(utenteCorrente.id(), file);
     }
-
-    @GET
-    @Path("/dashboard-stats")
-    public DashboardStatsResponseDto dashboardStats (@BeanParam MovimentiFilterRequestDto filter) {
-        return movimentoService.getDashboardStats(filter);
-    }
-
 }

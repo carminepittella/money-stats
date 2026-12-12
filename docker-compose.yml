@@ -1,0 +1,20 @@
+# Database PostgreSQL per lo sviluppo locale.
+# Avvio:  docker compose up -d
+# Stop:   docker compose down        (i dati restano nel volume)
+# Reset:  docker compose down -v     (cancella anche i dati)
+services:
+  postgres:
+    image: postgres:17
+    container_name: moneystats-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: moneystats
+      POSTGRES_USER: moneystats
+      POSTGRES_PASSWORD: moneystats
+    ports:
+      - "5432:5432"
+    volumes:
+      - moneystats-data:/var/lib/postgresql/data
+
+volumes:
+  moneystats-data:

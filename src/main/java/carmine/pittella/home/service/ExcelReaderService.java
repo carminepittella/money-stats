@@ -1,11 +1,11 @@
 package carmine.pittella.home.service;
 
-import carmine.pittella.home.model.dto.MovimentoDto;
-import org.jboss.resteasy.reactive.multipart.FileUpload;
+import carmine.pittella.home.model.excel.EsitoLetturaExcel;
 
-import java.util.List;
+import java.nio.file.Path;
 
 public interface ExcelReaderService {
 
-    List<MovimentoDto> extractMovimenti(FileUpload fileUpload);
+    /** Legge tutti i fogli del file .xlsx dei movimenti, saltando la riga di intestazione di ogni foglio. */
+    EsitoLetturaExcel leggiMovimenti (Path file);
 }

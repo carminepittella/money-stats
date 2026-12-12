@@ -9,16 +9,8 @@ import org.mapstruct.Mapper;
         builder = @Builder(disableBuilder = true),
         uses = {
                 ContoMapper.class,
-                UtenteMapper.class,
-                HashtagMapper.class,
-                CategoriaMapper.class
-        }
-)
+                CategoriaMapper.class,
+                HashtagMapper.class
+        })
 public interface MovimentoMapper extends BaseMappingMapstruct<MovimentoDto, MovimentoEntity> {
-
-    @Override
-    MovimentoDto toDto (MovimentoEntity entity);
-
-    @Override
-    MovimentoEntity toEntity (MovimentoDto dto);
 }

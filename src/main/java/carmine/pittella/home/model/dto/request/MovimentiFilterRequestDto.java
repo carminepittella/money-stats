@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 
+/** Filtri opzionali sui movimenti, letti dai query param (date in formato yyyy-MM-dd, estremi inclusi). */
 @Data
 @Builder
 @NoArgsConstructor

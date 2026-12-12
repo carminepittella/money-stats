@@ -1,29 +1,32 @@
 package carmine.pittella.home.model.entity;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data
-@Entity
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@EqualsAndHashCode(callSuper = false)
-@Table(name = "CONTO", uniqueConstraints = @UniqueConstraint(columnNames = {"descrizione"}))
-public class ContoEntity extends PanacheEntityBase {
-
-    public static final String ID = "id";
-    public static final String DESCRIZIONE = "descrizione";
+@Entity
+@Table(name = "conto")
+public class ContoEntity {
 
     @Id
     @Column(name = "id_conto")
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "conto_seq")
-    @SequenceGenerator(name = "conto_seq", sequenceName = "SEQ_CONTO", allocationSize = 1)
+    @SequenceGenerator(name = "conto_seq", sequenceName = "seq_conto", allocationSize = 50)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_utente", nullable = false)
+    private UtenteEntity utente;
 
     @Column(name = "descrizione", nullable = false, length = 50)
     private String descrizione;
+
+    public ContoEntity (UtenteEntity utente, String descrizione) {
+        this.utente = utente;
+        this.descrizione = descrizione;
+    }
 }

@@ -6,6 +6,6 @@ import java.util.List;
 
 public interface ContoService {
 
-    List<ContoDto> findAll ();
-    ContoDto findOrCreate (String contoStr);
+    /** Conto dell'utente, in ordine alfabetico. */
+    List<ContoDto> findAll (Long idUtente);
 }

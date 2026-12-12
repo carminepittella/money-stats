@@ -1,3 +1,6 @@
+> [!WARNING]
+> Documento superato: descrive il deploy con Oracle Database. Il backend ora usa PostgreSQL (vedi README); la guida verrà aggiornata per Render + Neon.
+
 # Report di Audit e Valutazione: Deploy Backend "MoneyStats" su Render
 
 > Data analisi: Settembre 2026  

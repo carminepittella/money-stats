@@ -1,26 +1,32 @@
 package carmine.pittella.home.model.entity;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data
-@Entity
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@EqualsAndHashCode(callSuper = false)
-@Table(name = "HASHTAG", uniqueConstraints = @UniqueConstraint(columnNames = {"hashtag"}))
-public class HashtagEntity extends PanacheEntityBase {
-
-    public static final String ID = "id";
-    public static final String HASHTAG = "hashtag";
+@Entity
+@Table(name = "hashtag")
+public class HashtagEntity {
 
     @Id
     @Column(name = "id_hashtag")
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "hashtag_seq")
-    @SequenceGenerator(name = "hashtag_seq", sequenceName = "SEQ_HASHTAG", allocationSize = 1)
+    @SequenceGenerator(name = "hashtag_seq", sequenceName = "seq_hashtag", allocationSize = 50)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_utente", nullable = false)
+    private UtenteEntity utente;
 
     @Column(name = "hashtag", nullable = false, length = 50)
     private String hashtag;
+
+    public HashtagEntity (UtenteEntity utente, String hashtag) {
+        this.utente = utente;
+        this.hashtag = hashtag;
+    }
 }

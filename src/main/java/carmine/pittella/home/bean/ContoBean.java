@@ -5,7 +5,6 @@ import carmine.pittella.home.model.dto.ContoDto;
 import carmine.pittella.home.repository.ContoRepository;
 import carmine.pittella.home.service.ContoService;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 import java.util.List;
@@ -18,13 +17,7 @@ public class ContoBean implements ContoService {
     private final ContoRepository contoRepository;
 
     @Override
-    public List<ContoDto> findAll () {
-        return contoMapper.toDtoList(contoRepository.findAllSorted());
-    }
-
-    @Override
-    @Transactional
-    public ContoDto findOrCreate (String contoStr) {
-        return contoMapper.toDto(contoRepository.findOrCreate(contoStr));
+    public List<ContoDto> findAll (Long idUtente) {
+        return contoMapper.toDtoList(contoRepository.findByUtente(idUtente));
     }
 }
